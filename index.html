@@ -1,0 +1,1478 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>מחשבון פוליגון טיסה</title>
+<style>
+  :root {
+    /* Aviation palette — flight deck / ATC dark theme */
+    --bg: #0b1120;
+    --bg-secondary: #111827;
+    --card: #1a2332;
+    --card-hover: #1f2b3d;
+    --text: #e8ecf1;
+    --text-secondary: #94a3b8;
+    --muted: #64748b;
+    --border: #2a3a4e;
+    --border-light: #334155;
+
+    /* Sky blue accent */
+    --accent: #38bdf8;
+    --accent-hover: #0ea5e9;
+    --accent-dim: rgba(56,189,248,0.12);
+
+    /* Aviation status colors */
+    --safe: #22c55e;
+    --safe-bg: rgba(34,197,94,0.1);
+    --safe-border: rgba(34,197,94,0.25);
+    --warn: #f59e0b;
+    --warn-bg: rgba(245,158,11,0.1);
+    --warn-border: rgba(245,158,11,0.25);
+    --danger: #ef4444;
+    --danger-bg: rgba(239,68,68,0.1);
+    --danger-border: rgba(239,68,68,0.25);
+
+    --flight: #38bdf8;
+    --radius: 6px;
+    --shadow: 0 1px 3px rgba(0,0,0,0.3);
+    --shadow-lg: 0 4px 16px rgba(0,0,0,0.4);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    padding: 16px;
+    min-height: 100vh;
+  }
+
+  .header {
+    text-align: center;
+    padding: 20px 16px 24px;
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+
+  .header h1 {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--accent);
+    margin-bottom: 4px;
+    letter-spacing: -0.02em;
+  }
+
+  .header p {
+    color: var(--text-secondary);
+    font-size: 0.9rem;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    box-shadow: var(--shadow);
+  }
+
+  .card-title {
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--accent);
+    margin-bottom: 16px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  label {
+    display: block;
+    font-weight: 600;
+    margin-bottom: 6px;
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+  }
+
+  .file-upload {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .file-upload input[type="file"] {
+    font-size: 0.85rem;
+    color: var(--text);
+  }
+
+  .status {
+    padding: 8px 12px;
+    border-radius: var(--radius);
+    font-size: 0.82rem;
+    margin-top: 10px;
+    font-weight: 500;
+  }
+
+  .status.info { background: var(--accent-dim); color: var(--text-secondary); border: 1px solid var(--border); }
+  .status.success { background: var(--safe-bg); color: var(--safe); border: 1px solid var(--safe-border); }
+  .status.error { background: var(--danger-bg); color: var(--danger); border: 1px solid var(--danger-border); }
+  .status.warning { background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn-border); }
+
+  .tabs {
+    display: flex;
+    gap: 0;
+    margin-bottom: 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+
+  .tabs button {
+    flex: 1;
+    padding: 8px 12px;
+    border: none;
+    background: var(--bg-secondary);
+    cursor: pointer;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--muted);
+    transition: all 0.15s ease;
+  }
+
+  .tabs button + button { border-right: 1px solid var(--border); }
+
+  .tabs button.active {
+    background: var(--accent);
+    color: var(--bg);
+  }
+
+  table.point-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 12px;
+  }
+
+  table.point-table th,
+  table.point-table td {
+    padding: 6px 8px;
+    border: 1px solid var(--border);
+    font-size: 0.85rem;
+    text-align: center;
+  }
+
+  table.point-table th {
+    background: var(--bg-secondary);
+    font-weight: 600;
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+  }
+
+  table.point-table td:first-child {
+    width: 36px;
+    color: var(--muted);
+    font-weight: 600;
+    font-size: 0.8rem;
+    background: var(--bg-secondary);
+  }
+
+  table.point-table input {
+    width: 100%;
+    padding: 7px 8px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font-size: 0.85rem;
+    text-align: center;
+    direction: ltr;
+    background: var(--bg);
+    color: var(--text);
+    transition: border-color 0.15s;
+  }
+
+  table.point-table input:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(56,189,248,0.2);
+  }
+
+  textarea {
+    width: 100%;
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    font-family: 'Consolas', 'Courier New', monospace;
+    font-size: 0.85rem;
+    resize: vertical;
+    min-height: 120px;
+    direction: ltr;
+    text-align: left;
+    background: var(--bg);
+    color: var(--text);
+    transition: border-color 0.15s;
+  }
+
+  textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(56,189,248,0.2);
+  }
+
+  textarea::placeholder { color: var(--muted); }
+
+  .btn-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 10px;
+  }
+
+  button {
+    padding: 8px 16px;
+    border: none;
+    border-radius: var(--radius);
+    cursor: pointer;
+    font-size: 0.85rem;
+    font-weight: 600;
+    transition: all 0.15s ease;
+    font-family: inherit;
+  }
+
+  button:hover { transform: translateY(-1px); box-shadow: var(--shadow); }
+  button:active { transform: translateY(0); }
+
+  .btn-primary { background: var(--accent); color: var(--bg); }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-secondary { background: var(--bg-secondary); color: var(--text-secondary); border: 1px solid var(--border); }
+  .btn-secondary:hover { background: var(--card-hover); color: var(--text); }
+  .btn-danger { background: transparent; color: var(--danger); border: 1px solid var(--danger-border); }
+  .btn-danger:hover { background: var(--danger-bg); }
+
+  .actions-bar {
+    grid-column: 1 / -1;
+    display: flex;
+    gap: 10px;
+  }
+
+  .btn-calculate {
+    flex: 1;
+    background: var(--accent);
+    color: var(--bg);
+    padding: 12px;
+    font-size: 0.95rem;
+    font-weight: 700;
+  }
+
+  .btn-calculate:hover { background: var(--accent-hover); }
+
+  .btn-reset {
+    background: var(--bg-secondary);
+    color: var(--text-secondary);
+    border: 1px solid var(--border);
+    padding: 12px 20px;
+    font-size: 0.9rem;
+  }
+
+  .btn-reset:hover { background: var(--card-hover); color: var(--text); }
+
+  .no-results {
+    text-align: center;
+    color: var(--muted);
+    padding: 32px 16px;
+    font-size: 0.9rem;
+  }
+
+  .results-summary {
+    padding: 14px 16px;
+    background: var(--safe-bg);
+    border: 1px solid var(--safe-border);
+    border-radius: var(--radius);
+    margin-bottom: 14px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--safe);
+  }
+
+  .results-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+
+  .area-tag {
+    display: inline-block;
+    padding: 5px 12px;
+    background: var(--accent-dim);
+    border: 1px solid rgba(56,189,248,0.25);
+    border-radius: 20px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--accent);
+  }
+
+  .btn-copy {
+    width: 100%;
+    background: var(--bg-secondary);
+    color: var(--accent);
+    border: 1px solid rgba(56,189,248,0.3);
+    padding: 10px;
+    font-size: 0.9rem;
+  }
+
+  .btn-copy:hover { background: var(--accent-dim); }
+
+  .copy-feedback {
+    text-align: center;
+    font-size: 0.82rem;
+    color: var(--safe);
+    margin-top: 6px;
+    min-height: 20px;
+  }
+
+  .poly-result-section {
+    padding: 12px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    margin-bottom: 10px;
+  }
+
+  .poly-result-title {
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--accent);
+    margin-bottom: 8px;
+  }
+
+  #visualizer-container {
+    position: relative;
+    width: 100%;
+    min-height: 350px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+
+  #visualizer-container svg {
+    width: 100%;
+    height: 100%;
+    min-height: 350px;
+  }
+
+  .tooltip {
+    position: absolute;
+    background: var(--card);
+    color: var(--accent);
+    padding: 4px 10px;
+    border: 1px solid var(--border-light);
+    border-radius: 4px;
+    font-size: 0.78rem;
+    pointer-events: none;
+    display: none;
+    z-index: 10;
+    white-space: nowrap;
+    font-weight: 600;
+    box-shadow: var(--shadow-lg);
+  }
+
+  .warnings-list {
+    margin-top: 8px;
+    font-size: 0.78rem;
+    color: var(--warn);
+  }
+
+  .warnings-list div { margin-bottom: 2px; }
+
+  .preset-separator {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 14px 0;
+  }
+
+  .preset-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 8px;
+  }
+
+  .checkbox-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    cursor: pointer;
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: var(--text);
+    transition: all 0.15s ease;
+  }
+
+  .checkbox-row:hover { background: var(--card-hover); border-color: var(--border-light); }
+
+  .checkbox-row input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--accent);
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .checkbox-row .preset-info {
+    color: var(--muted);
+    font-size: 0.78rem;
+    margin-right: auto;
+    direction: ltr;
+  }
+
+  .manual-toggle {
+    margin-bottom: 10px;
+  }
+
+  .manual-toggle .checkbox-row {
+    background: var(--accent-dim);
+    border-color: rgba(56,189,248,0.25);
+  }
+
+  .manual-toggle .checkbox-row:hover {
+    background: rgba(56,189,248,0.18);
+  }
+
+  #manual-section {
+    transition: opacity 0.15s ease;
+  }
+
+  #manual-section.disabled {
+    opacity: 0.35;
+    pointer-events: none;
+  }
+
+  /* Single-mode dropdown */
+  .polygon-dropdown {
+    width: 100%;
+    padding: 9px 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    font-size: 0.85rem;
+    font-weight: 500;
+    background: var(--bg);
+    color: var(--text);
+    cursor: pointer;
+    font-family: inherit;
+    margin-bottom: 14px;
+    appearance: none;
+    -webkit-appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%2394a3b8' stroke-width='2' fill='none'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: left 12px center;
+    direction: rtl;
+  }
+
+  .polygon-dropdown:focus { border-color: var(--accent); outline: none; }
+  .polygon-dropdown:hover { border-color: var(--border-light); }
+
+  /* ===== RESPONSIVE ===== */
+  @media (max-width: 960px) {
+    .grid { grid-template-columns: 1fr; }
+    .actions-bar { grid-column: 1; }
+  }
+
+  @media (max-width: 600px) {
+    body { padding: 10px; }
+    .header { padding: 12px 8px 16px; }
+    .header h1 { font-size: 1.25rem; }
+    .card { padding: 14px; }
+    .card-title { font-size: 0.9rem; margin-bottom: 12px; padding-bottom: 8px; }
+    table.point-table th, table.point-table td { padding: 4px 4px; font-size: 0.8rem; }
+    table.point-table input { padding: 6px 4px; font-size: 0.8rem; }
+    .btn-row { gap: 6px; }
+    button { padding: 7px 12px; font-size: 0.8rem; }
+    .btn-calculate { padding: 10px; font-size: 0.9rem; }
+    #visualizer-container { min-height: 260px; }
+    #visualizer-container svg { min-height: 260px; }
+    .actions-bar { flex-direction: column; }
+    .results-list { gap: 4px; }
+    .area-tag { font-size: 0.8rem; padding: 4px 10px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>מחשבון פוליגון טיסה</h1>
+  <p>העלאת אזורי רשות, הזנת פוליגון טיסה ובדיקת חפיפה עם אזורים</p>
+</div>
+
+<div class="grid">
+
+  <!-- Section 1: Upload -->
+  <div class="card">
+    <div class="card-title">העלאת קובץ אזורים</div>
+    <label for="file-input">בחירת קובץ אקסל (.xlsx)</label>
+    <div class="file-upload">
+      <input type="file" id="file-input" accept=".xlsx,.xls">
+    </div>
+        <div style="margin-top:10px;">
+      <label for="utm-zone" style="font-size:0.85rem;font-weight:600;color:var(--text-secondary);">UTM Zone (WGS84)</label>
+      <select id="utm-zone" style="width:auto;padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius);font-size:0.85rem;background:var(--bg);color:var(--text);font-family:inherit;margin-top:4px;display:block;">
+        <option value="36" selected>36N</option>
+        <option value="37">37N</option>
+      </select>
+    </div>
+    <div id="upload-status" class="status info">לא נטען קובץ</div>
+    <div id="upload-warnings" class="warnings-list"></div>
+  </div>
+
+  <!-- Section 2: Flight Polygons Selection -->
+  <div class="card">
+    <div class="card-title">פוליגון טיסה לחישוב</div>
+
+    <!-- Polygon selector: dynamically built by updatePresetSelector() -->
+    <div id="polygon-selector-section"></div>
+
+    <div id="manual-section">
+      <label for="manual-name">שם הפוליגון</label>
+      <input type="text" id="manual-name" value="פוליגון ידני" style="width:100%;padding:7px 10px;border:1px solid var(--border);border-radius:var(--radius);font-size:0.85rem;background:var(--bg);color:var(--text);margin-bottom:12px;font-family:inherit;">
+
+      <div class="tabs">
+        <button class="active" id="tab-manual" onclick="switchInputMode('manual')">הזנה ידנית</button>
+        <button id="tab-paste" onclick="switchInputMode('paste')">הדבקת טקסט</button>
+      </div>
+
+      <div id="mode-manual">
+        <table class="point-table">
+          <thead><tr><th>#</th><th>N</th><th>E</th></tr></thead>
+          <tbody id="point-rows">
+            <tr><td>1</td><td><input type="text" class="pt-n" data-idx="0"></td><td><input type="text" class="pt-e" data-idx="0"></td></tr>
+            <tr><td>2</td><td><input type="text" class="pt-n" data-idx="1"></td><td><input type="text" class="pt-e" data-idx="1"></td></tr>
+            <tr><td>3</td><td><input type="text" class="pt-n" data-idx="2"></td><td><input type="text" class="pt-e" data-idx="2"></td></tr>
+            <tr><td>4</td><td><input type="text" class="pt-n" data-idx="3"></td><td><input type="text" class="pt-e" data-idx="3"></td></tr>
+            <tr><td>5</td><td><input type="text" class="pt-n" data-idx="4"></td><td><input type="text" class="pt-e" data-idx="4"></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div id="mode-paste" style="display:none">
+        <textarea id="paste-area" placeholder="הדבקת קואורדינטות, שורה לכל נקודה.&#10;מפריד: פסיק, רווח או טאב&#10;&#10;123456, 654321&#10;123460 654330&#10;123470	654310&#10;123455, 654300&#10;123456, 654321"></textarea>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn-secondary" onclick="addPointRow()">הוספת נקודה</button>
+        <button class="btn-danger" onclick="clearFlight()">ניקוי</button>
+      </div>
+    </div>
+
+    <div id="flight-status" class="status info" style="margin-top:10px;">יש לבחור לפחות פוליגון אחד</div>
+  </div>
+
+  <!-- Action Buttons -->
+  <div class="actions-bar">
+    <button class="btn-calculate" onclick="calculate()">חישוב חפיפות</button>
+    <button class="btn-reset" onclick="clearDraw()">ניקוי תוצאות</button>
+  </div>
+
+  <!-- Section 3: Results -->
+  <div class="card">
+    <div class="card-title">תוצאות</div>
+    <div id="results-container">
+      <div class="no-results">יש להעלות קובץ אזורים ולהזין פוליגון טיסה כדי לראות תוצאות</div>
+    </div>
+  </div>
+
+  <!-- Section 4: Visualizer -->
+  <div class="card">
+    <div class="card-title">תצוגה מפתית</div>
+    <div id="visualizer-container">
+      <svg id="viz-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div class="tooltip" id="tooltip"></div>
+    </div>
+  </div>
+
+</div>
+
+<script src="xlsx.full.min.js"></script>
+<script src="turf.min.js"></script>
+<script>
+
+// ============================================================
+// UTM - GEOGRAPHIC CONVERSION ENGINE (WGS84)
+// ============================================================
+const UTM = (() => {
+  const a = 6378137.0, f = 1/298.257223563, b = a*(1-f);
+  const e = Math.sqrt(1-(b*b)/(a*a)), e2 = e*e, ep2 = e2/(1-e2);
+  const k0 = 0.9996, DEG = Math.PI/180, RAD = 180/Math.PI;
+  function M(phi) {
+    const n=(a-b)/(a+b), n2=n*n, n3=n2*n, n4=n2*n2;
+    return a*(1-n+(5/4)*(n2-n3)+(81/64)*n4)*phi
+      -(3/2)*a*(n-n2+(7/8)*(n3-n4))*Math.sin(2*phi)
+      +(15/16)*a*(n2-n3+(3/4)*n4)*Math.sin(4*phi)
+      -(35/48)*a*(n3-n4)*Math.sin(6*phi)
+      +(315/512)*a*n4*Math.sin(8*phi);
+  }
+  function cm(z){return((z-1)*6-180+3)*DEG;}
+  function fromLatLon(lat,lon,fz){
+    const phi=lat*DEG,lam=lon*DEG,z=fz||Math.floor((lon+180)/6)+1,l0=cm(z);
+    const sp=Math.sin(phi),cp=Math.cos(phi),tp=Math.tan(phi);
+    const T=tp*tp,C=ep2*cp*cp,A=cp*(lam-l0),N=a/Math.sqrt(1-e2*sp*sp),m=M(phi);
+    const E=k0*N*(A+(1-T+C)*Math.pow(A,3)/6+(5-18*T+T*T+72*C-58*ep2)*Math.pow(A,5)/120)+500000;
+    let Nn=k0*(m+N*tp*(A*A/2+(5-T+9*C+4*C*C)*Math.pow(A,4)/24+(61-58*T+T*T+600*C-330*ep2)*Math.pow(A,6)/720));
+    if(lat<0)Nn+=10000000;
+    return{easting:Math.round(E*100)/100,northing:Math.round(Nn*100)/100,zone:z};
+  }
+  function toLatLon(easting,northing,zone,northern){
+    if(northern===undefined)northern=true;
+    const x=easting-500000,y=northern?northing:northing-10000000,l0=cm(zone);
+    const mu=(y/k0)/(a*(1-e2/4-3*e2*e2/64-5*e2*e2*e2/256));
+    const e1=(1-Math.sqrt(1-e2))/(1+Math.sqrt(1-e2)),e12=e1*e1,e13=e12*e1,e14=e12*e12;
+    const p1=mu+(3*e1/2-27*e13/32)*Math.sin(2*mu)+(21*e12/16-55*e14/32)*Math.sin(4*mu)+(151*e13/96)*Math.sin(6*mu)+(1097*e14/512)*Math.sin(8*mu);
+    const sp=Math.sin(p1),cp=Math.cos(p1),tp=Math.tan(p1);
+    const T1=tp*tp,C1=ep2*cp*cp,N1=a/Math.sqrt(1-e2*sp*sp);
+    const R1=a*(1-e2)/Math.pow(1-e2*sp*sp,1.5),D=x/(N1*k0);
+    const lat=p1-(N1*tp/R1)*(D*D/2-(5+3*T1+10*C1-4*C1*C1-9*ep2)*Math.pow(D,4)/24+(61+90*T1+298*C1+45*T1*T1-252*ep2-3*C1*C1)*Math.pow(D,6)/720);
+    const lon=l0+(D-(1+2*T1+C1)*Math.pow(D,3)/6+(5-2*C1+28*T1-3*C1*C1+8*ep2+24*T1*T1)*Math.pow(D,5)/120)/cp;
+    return{lat:Math.round(lat*RAD*1e8)/1e8,lon:Math.round(lon*RAD*1e8)/1e8};
+  }
+  return{fromLatLon:fromLatLon,toLatLon:toLatLon};
+})();
+
+function getUtmZone(){
+  var sel=document.getElementById('utm-zone');
+  return sel?parseInt(sel.value):36;
+}
+function detectZone(easting){
+  // Israel: Zone 36 eastings > 500000, Zone 37 eastings < 500000
+  return easting > 500000 ? 36 : 37;
+}
+function utmPointsToGeo(points){
+  var fallback=getUtmZone();
+  return points.map(function(p){
+    var zone=detectZone(p.e);
+    var g=UTM.toLatLon(p.e,p.n,zone,true);
+    return{n:g.lat,e:g.lon};
+  });
+}
+function convertPolygonArrayToGeo(arr){
+  for(var i=0;i<arr.length;i++) arr[i].points=utmPointsToGeo(arr[i].points);
+}
+
+// ============================================================
+// FEATURE SWITCHES
+// ============================================================
+const MULTI_POLYGON_MODE = false; // false = single polygon (dropdown), true = multi (checkboxes)
+
+// ============================================================
+// STATE
+// ============================================================
+let areaPolygons = [];      // [{ name, points: [{n, e}] }]
+let borderPolylines = [];   // [{ name, points: [{n, e}] }] — city borders (visual only)
+let flightPoints = [];      // [{n, e}]
+let matchResults = [];      // [{ areaName, areaIndex, relation }]
+let presetPolygons = [];    // [{ name, points: [{n, e}] }]
+
+// ============================================================
+// 1. EXCEL PARSER
+// ============================================================
+function parseExcel(data) {
+  const wb = XLSX.read(data, { type: 'array' });
+  const ws = wb.Sheets[wb.SheetNames[0]];
+  const result = parseSheet(ws);
+
+  if (result.areas.length === 0 && result.warnings.length === 0) {
+    throw new Error('File has no data rows');
+  }
+
+  // Parse second sheet as preset polygons if it exists
+  let presets = [];
+  if (wb.SheetNames.length >= 2) {
+    const ws2 = wb.Sheets[wb.SheetNames[1]];
+    const result2 = parseSheet(ws2);
+    presets = result2.areas;
+    if (result2.warnings.length) {
+      result.warnings.push(...result2.warnings.map(w => `(גיליון 2) ${w}`));
+    }
+  }
+
+  // Parse third sheet as city border polyline (one continuous line, no names)
+  let borders = [];
+  if (wb.SheetNames.length >= 3) {
+    const ws3 = wb.Sheets[wb.SheetNames[2]];
+    const rows3 = XLSX.utils.sheet_to_json(ws3, { header: 1, defval: null });
+    if (rows3.length >= 2) {
+      const pts = [];
+      // Detect N/E columns from header
+      const hdr = rows3[0];
+      let cN = -1, cE = -1;
+      for (let i = 0; i < (hdr ? hdr.length : 0); i++) {
+        const h = String(hdr[i] || '').trim().toUpperCase();
+        if (h === 'N' || h === 'NORTHING') cN = i;
+        else if (h === 'E' || h === 'EASTING') cE = i;
+      }
+      if (cN === -1) cN = 0;
+      if (cE === -1) cE = 1;
+      for (let r = 1; r < rows3.length; r++) {
+        const row = rows3[r];
+        if (!row) continue;
+        const n = parseCoord(row[cN]);
+        const e = parseCoord(row[cE]);
+        if (!isNaN(n) && !isNaN(e)) pts.push({ n, e });
+      }
+      if (pts.length >= 2) {
+        borders = [{ name: '', points: pts }];
+      }
+    }
+  }
+
+  return { areas: result.areas, warnings: result.warnings, presets, borders };
+}
+
+function parseSheet(ws, opts = {}) {
+  const closePoly = opts.closePoly !== false; // default: true
+  const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: null });
+
+  if (rows.length < 2) return { areas: [], warnings: [] };
+
+  // Detect header row
+  const header = rows[0];
+  let colN = -1, colE = -1, colName = -1;
+
+  for (let i = 0; i < header.length; i++) {
+    const h = String(header[i] || '').trim().toUpperCase();
+    if (h === 'N' || h === 'NORTHING') colN = i;
+    else if (h === 'E' || h === 'EASTING') colE = i;
+    else if (h.includes('AREA') || h.includes('NAME') || h.includes('ZONE') || h.includes('SECTOR') || h.includes('POLYGON')) colName = i;
+  }
+
+  // Fallback: assume col0=N, col1=E, col2=Name
+  if (colN === -1 && colE === -1) {
+    colN = 0; colE = 1; colName = header.length > 2 ? 2 : -1;
+  }
+
+  // If still no name column, treat 3rd column as name
+  if (colName === -1 && header.length > 2) colName = 2;
+
+  const areas = [];
+  const warnings = [];
+  let current = null;
+
+  for (let r = 1; r < rows.length; r++) {
+    const row = rows[r];
+    if (!row || row.every(c => c === null || c === '')) continue;
+
+    const rawN = row[colN];
+    const rawE = row[colE];
+    const rawName = colName >= 0 ? row[colName] : null;
+
+    const n = parseCoord(rawN);
+    const e = parseCoord(rawE);
+
+    if (rawName != null && String(rawName).trim() !== '') {
+      current = { name: String(rawName).trim(), points: [] };
+      areas.push(current);
+    }
+
+    if (current && !isNaN(n) && !isNaN(e)) {
+      current.points.push({ n, e });
+    } else if (!current && (!isNaN(n) || !isNaN(e))) {
+      warnings.push(`Row ${r + 1}: coordinates found before any area name`);
+    }
+  }
+
+  // Post-process: optionally close & validate
+  for (let i = areas.length - 1; i >= 0; i--) {
+    const a = areas[i];
+    // Close polygon only if closePoly is true
+    if (closePoly && a.points.length >= 2) {
+      const first = a.points[0];
+      const last = a.points[a.points.length - 1];
+      if (first.n !== last.n || first.e !== last.e) {
+        a.points.push({ ...first });
+      }
+    }
+    // Validate minimum points (2 for polylines, 3 for polygons)
+    const minPts = closePoly ? 3 : 2;
+    const unique = uniquePoints(a.points);
+    if (unique.length < minPts) {
+      warnings.push(`"${a.name}" has fewer than ${minPts} unique points — skipped`);
+      areas.splice(i, 1);
+    }
+  }
+
+  return { areas, warnings };
+}
+
+function parseCoord(val) {
+  if (val == null) return NaN;
+  if (typeof val === 'number') return val;
+  const s = String(val).replace(/[,\s]/g, '').trim();
+  if (s === '') return NaN;
+  return Number(s);
+}
+
+function uniquePoints(pts) {
+  const seen = new Set();
+  return pts.filter(p => {
+    const k = `${p.n}_${p.e}`;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
+
+// ============================================================
+// 2. FLIGHT POLYGON INPUT
+// ============================================================
+function switchInputMode(mode) {
+  document.getElementById('mode-manual').style.display = mode === 'manual' ? '' : 'none';
+  document.getElementById('mode-paste').style.display = mode === 'paste' ? '' : 'none';
+  document.getElementById('tab-manual').classList.toggle('active', mode === 'manual');
+  document.getElementById('tab-paste').classList.toggle('active', mode === 'paste');
+}
+
+function getFlightPoints() {
+  const manualVisible = document.getElementById('mode-manual').style.display !== 'none';
+  if (manualVisible) {
+    return getManualPoints();
+  } else {
+    return getPastedPoints();
+  }
+}
+
+function getManualPoints() {
+  const ns = document.querySelectorAll('.pt-n');
+  const es = document.querySelectorAll('.pt-e');
+  const pts = [];
+  for (let i = 0; i < ns.length; i++) {
+    const n = parseCoord(ns[i].value);
+    const e = parseCoord(es[i].value);
+    if (!isNaN(n) && !isNaN(e)) pts.push({ n, e });
+  }
+  return pts;
+}
+
+function getPastedPoints() {
+  const text = document.getElementById('paste-area').value.trim();
+  if (!text) return [];
+  const pts = [];
+  for (const line of text.split('\n')) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    const parts = trimmed.split(/[,\s\t]+/);
+    if (parts.length >= 2) {
+      const n = parseCoord(parts[0]);
+      const e = parseCoord(parts[1]);
+      if (!isNaN(n) && !isNaN(e)) pts.push({ n, e });
+    }
+  }
+  return pts;
+}
+
+function addPointRow() {
+  const tbody = document.getElementById('point-rows');
+  const idx = tbody.children.length;
+  const tr = document.createElement('tr');
+  tr.innerHTML = `<td>${idx + 1}</td><td><input type="text" class="pt-n" data-idx="${idx}"></td><td><input type="text" class="pt-e" data-idx="${idx}"></td>`;
+  tbody.appendChild(tr);
+}
+
+function clearFlight() {
+  document.querySelectorAll('.pt-n, .pt-e').forEach(el => el.value = '');
+  document.getElementById('paste-area').value = '';
+  flightPoints = [];
+  setStatus('flight-status', 'נוקה', 'info');
+
+  // Reset to 5 rows
+  const tbody = document.getElementById('point-rows');
+  while (tbody.children.length > 5) tbody.removeChild(tbody.lastChild);
+}
+
+// ============================================================
+// 3. GEOMETRY ENGINE
+// ============================================================
+function toTurfPolygon(points) {
+  const coords = points.map(p => [p.e, p.n]);
+  // Ensure closed
+  const f = coords[0], l = coords[coords.length - 1];
+  if (f[0] !== l[0] || f[1] !== l[1]) coords.push([...f]);
+  return turf.polygon([coords]);
+}
+
+function computeRelations(areas, flight) {
+  const results = [];
+  let flightTurf;
+  try {
+    flightTurf = toTurfPolygon(flight);
+  } catch (e) {
+    throw new Error('Invalid flight polygon: ' + e.message);
+  }
+
+  for (let i = 0; i < areas.length; i++) {
+    const area = areas[i];
+    let areaTurf;
+    try {
+      areaTurf = toTurfPolygon(area.points);
+    } catch {
+      continue; // skip invalid areas
+    }
+
+    let relation = 'disjoint';
+    try {
+      // First: broadest check — any spatial interaction at all?
+      if (!turf.booleanDisjoint(areaTurf, flightTurf)) {
+        // There IS some interaction. Now classify it.
+        if (turf.booleanContains(areaTurf, flightTurf)) {
+          // Flight is fully inside this area — safest
+          relation = 'contains';
+        } else if (turf.booleanWithin(areaTurf, flightTurf)) {
+          // This area is fully inside the flight polygon
+          relation = 'within';
+        } else {
+          // Check if there's real area overlap or just edge touching
+          let overlap = null;
+          try { overlap = turf.intersect(turf.featureCollection([areaTurf, flightTurf])); } catch {}
+          if (overlap && turf.area(overlap) > 0.001) {
+            relation = 'intersects';
+          } else {
+            relation = 'touches';
+          }
+        }
+      }
+    } catch {
+      // Geometry error — fall back to broadest check
+      try {
+        if (!turf.booleanDisjoint(areaTurf, flightTurf)) {
+          relation = 'intersects';
+        }
+      } catch { /* skip */ }
+    }
+
+    results.push({ areaName: area.name, areaIndex: i, relation });
+  }
+
+  // Sort: contains first, then intersects, then touches, then within
+  const order = { contains: 0, intersects: 1, within: 2, touches: 3, disjoint: 4 };
+  results.sort((a, b) => order[a.relation] - order[b.relation]);
+  return results;
+}
+
+// ============================================================
+// 4. RESULTS DISPLAY
+// ============================================================
+function renderResults(results) {
+  const container = document.getElementById('results-container');
+  const selectedPolygons = getSelectedPolygons();
+
+  // Compute per-polygon results
+  const perPolyResults = [];
+  const allUniqueAreas = new Set();
+
+  for (const poly of selectedPolygons) {
+    try {
+      const polyRes = computeRelations(areaPolygons, poly.points);
+      const matched = polyRes.filter(r => r.relation !== 'disjoint');
+      matched.forEach(r => allUniqueAreas.add(r.areaName));
+      perPolyResults.push({ name: poly.name, areas: matched.map(r => r.areaName) });
+    } catch {
+      perPolyResults.push({ name: poly.name, areas: [] });
+    }
+  }
+
+  if (allUniqueAreas.size === 0) {
+    container.innerHTML = '<div class="no-results">לא נמצאו אזורים תואמים. פוליגוני הטיסה אינם חופפים לאף אזור.</div>';
+    return;
+  }
+
+  let html = '';
+
+  // Per-polygon breakdown
+  for (const pr of perPolyResults) {
+    html += `<div class="poly-result-section">`;
+    html += `<div class="poly-result-title">${esc(pr.name)}</div>`;
+    if (pr.areas.length > 0) {
+      html += `<div class="results-list">`;
+      pr.areas.forEach(name => { html += `<span class="area-tag">${esc(name)}</span>`; });
+      html += `</div>`;
+    } else {
+      html += `<div style="color:var(--muted);font-size:0.85rem;padding:4px 0;">לא נמצאו אזורים חופפים</div>`;
+    }
+    html += `</div>`;
+  }
+
+  // Total unique areas summary
+  if (selectedPolygons.length > 1) {
+    html += `<div class="results-summary" style="margin-top:14px;">סה"כ ${allUniqueAreas.size} אזורים ייחודיים לתיאום:</div>`;
+    html += `<div class="results-list">`;
+    [...allUniqueAreas].forEach(name => { html += `<span class="area-tag">${esc(name)}</span>`; });
+    html += `</div>`;
+  } else {
+    html += `<div class="results-summary" style="margin-top:6px;">${allUniqueAreas.size} אזורים לתיאום</div>`;
+  }
+
+  html += `<button class="btn-copy" onclick="copyResultMessage()">העתקת הודעה לבקרת טיסה</button>`;
+  html += `<div class="copy-feedback" id="copy-feedback"></div>`;
+
+  container.innerHTML = html;
+}
+
+function copyResultMessage() {
+  const selectedPolygons = getSelectedPolygons();
+  const matched = matchResults.filter(r => r.relation !== 'disjoint');
+
+  let message = 'הודעת תכנון טיסה:\n\n';
+
+  if (selectedPolygons.length === 1) {
+    const areaNames = matched.map(r => r.areaName);
+    message += `עבור פוליגון "${selectedPolygons[0].name}" נדרש תיאום עם האזורים הבאים (${areaNames.length}):\n`;
+    message += areaNames.map((name, i) => `${i + 1}. ${name}`).join('\n');
+  } else {
+    // Group areas by which flight polygon triggered them
+    for (const poly of selectedPolygons) {
+      const polyResults = [];
+      // Re-compute per polygon to get accurate per-polygon results
+      try {
+        const results = computeRelations(areaPolygons, poly.points);
+        for (const r of results) {
+          if (r.relation !== 'disjoint') polyResults.push(r.areaName);
+        }
+      } catch { /* skip */ }
+
+      if (polyResults.length > 0) {
+        message += `עבור פוליגון "${poly.name}" נדרש תיאום עם האזורים:\n`;
+        message += polyResults.map((name, i) => `  ${i + 1}. ${name}`).join('\n');
+        message += '\n\n';
+      } else {
+        message += `עבור פוליגון "${poly.name}" לא נמצאו אזורים חופפים.\n\n`;
+      }
+    }
+  }
+
+  message += '\nנא לעדכן בנוגע לתיאום הנדרש.';
+
+  navigator.clipboard.writeText(message).then(() => {
+    const fb = document.getElementById('copy-feedback');
+    fb.textContent = 'הועתק ללוח';
+    setTimeout(() => { fb.textContent = ''; }, 2000);
+  }).catch(() => {
+    const ta = document.createElement('textarea');
+    ta.value = message;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    const fb = document.getElementById('copy-feedback');
+    fb.textContent = 'הועתק ללוח';
+    setTimeout(() => { fb.textContent = ''; }, 2000);
+  });
+}
+
+function esc(s) {
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+// ============================================================
+// 5. SVG RENDERER
+// ============================================================
+function renderSVG(areas, flight, results) {
+  const svg = document.getElementById('viz-svg');
+  const tooltip = document.getElementById('tooltip');
+  const container = document.getElementById('visualizer-container');
+
+  // Gather all selected flight polygons for drawing
+  const selectedPolygons = getSelectedPolygons();
+
+  // Collect all points for bounding box (areas + borders + selected polygons + flight)
+  let allPts = [];
+  areas.forEach(a => allPts.push(...a.points));
+  borderPolylines.forEach(b => allPts.push(...b.points));
+  selectedPolygons.forEach(p => allPts.push(...p.points));
+  if (flight.length) allPts.push(...flight);
+  // Filter out any invalid coordinates
+  allPts = allPts.filter(p => isFinite(p.e) && isFinite(p.n));
+
+  if (allPts.length === 0) {
+    svg.innerHTML = '<text x="50%" y="50%" text-anchor="middle" fill="#475569" font-size="14">אין נתונים להצגה</text>';
+    return;
+  }
+
+  const minE = Math.min(...allPts.map(p => p.e));
+  const maxE = Math.max(...allPts.map(p => p.e));
+  const minN = Math.min(...allPts.map(p => p.n));
+  const maxN = Math.max(...allPts.map(p => p.n));
+
+  const rangeE = maxE - minE || 1;
+  const rangeN = maxN - minN || 1;
+  const padding = 40;
+  const w = container.clientWidth || 600;
+  const h = Math.max(400, container.clientHeight || 400);
+  const drawW = w - padding * 2;
+  const drawH = h - padding * 2;
+  const scale = Math.min(drawW / rangeE, drawH / rangeN);
+
+  function tx(e) { return padding + (e - minE) * scale; }
+  function ty(n) { return h - padding - (n - minN) * scale; }
+
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  svg.setAttribute('width', w);
+  svg.setAttribute('height', h);
+
+  let svgHTML = '';
+
+  // Draw city border polyline behind areas (one continuous line, no labels)
+  borderPolylines.forEach(border => {
+    const validPts = border.points.filter(p => isFinite(p.e) && isFinite(p.n));
+    if (validPts.length < 2) return;
+    const pts = validPts.map(p => `${tx(p.e)},${ty(p.n)}`).join(' ');
+    svgHTML += `<polyline points="${pts}" fill="none" stroke="#4ade80" stroke-width="2" stroke-dasharray="8,5" opacity="0.7" />`;
+  });
+
+  const relMap = {};
+  results.forEach(r => { relMap[r.areaIndex] = r.relation; });
+
+  // Draw areas
+  areas.forEach((area, idx) => {
+    const pts = area.points.map(p => `${tx(p.e)},${ty(p.n)}`).join(' ');
+    const rel = relMap[idx] || 'disjoint';
+
+    let fill, stroke, strokeW, opacity;
+    switch (rel) {
+      case 'contains':
+        fill = '#22c55e'; stroke = '#16a34a'; strokeW = 2; opacity = 0.35; break;
+      case 'intersects':
+      case 'within':
+        fill = '#f59e0b'; stroke = '#d97706'; strokeW = 2; opacity = 0.4; break;
+      case 'touches':
+        fill = '#a78bfa'; stroke = '#7c3aed'; strokeW = 2; opacity = 0.3; break;
+      default:
+        fill = '#334155'; stroke = '#475569'; strokeW = 1; opacity = 0.5;
+    }
+
+    svgHTML += `<polygon points="${pts}" fill="${fill}" stroke="${stroke}" stroke-width="${strokeW}" opacity="${opacity}" data-name="${esc(area.name)}" class="area-poly" />`;
+
+    const cx = area.points.reduce((s, p) => s + p.e, 0) / area.points.length;
+    const cy = area.points.reduce((s, p) => s + p.n, 0) / area.points.length;
+    svgHTML += `<text x="${tx(cx)}" y="${ty(cy)}" text-anchor="middle" font-size="10" fill="#94a3b8" pointer-events="none">${esc(area.name)}</text>`;
+  });
+
+  // Draw each flight polygon
+  const flightColors = ['#38bdf8', '#f472b6', '#a78bfa', '#fb923c', '#34d399'];
+  selectedPolygons.forEach((poly, pi) => {
+    const pts = poly.points;
+    if (pts.length < 3) return;
+    const closed = [...pts];
+    if (closed[0].n !== closed[closed.length-1].n || closed[0].e !== closed[closed.length-1].e) {
+      closed.push({ ...closed[0] });
+    }
+    const color = flightColors[pi % flightColors.length];
+    const polyPts = closed.map(p => `${tx(p.e)},${ty(p.n)}`).join(' ');
+    svgHTML += `<polygon points="${polyPts}" fill="${color}22" stroke="${color}" stroke-width="2.5" stroke-dasharray="8,4" />`;
+
+    // Point labels
+    const uniquePts = pts.filter((p, i) => {
+      if (i === pts.length - 1 && pts.length > 1 && p.n === pts[0].n && p.e === pts[0].e) return false;
+      return true;
+    });
+    uniquePts.forEach((p, i) => {
+      svgHTML += `<circle cx="${tx(p.e)}" cy="${ty(p.n)}" r="4" fill="${color}" stroke="#0b1120" stroke-width="1.5" />`;
+      svgHTML += `<text x="${tx(p.e) + 8}" y="${ty(p.n) - 8}" font-size="11" font-weight="bold" fill="${color}">${i + 1}</text>`;
+    });
+  });
+
+  svg.innerHTML = svgHTML;
+
+  // Tooltip
+  svg.querySelectorAll('.area-poly').forEach(poly => {
+    poly.addEventListener('mouseenter', e => {
+      tooltip.textContent = poly.getAttribute('data-name');
+      tooltip.style.display = 'block';
+    });
+    poly.addEventListener('mousemove', e => {
+      const rect = container.getBoundingClientRect();
+      tooltip.style.left = (e.clientX - rect.left + 12) + 'px';
+      tooltip.style.top = (e.clientY - rect.top - 28) + 'px';
+    });
+    poly.addEventListener('mouseleave', () => {
+      tooltip.style.display = 'none';
+    });
+  });
+}
+
+// ============================================================
+// 6. ORCHESTRATION
+// ============================================================
+document.getElementById('file-input').addEventListener('change', function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = function(evt) {
+    try {
+      const data = new Uint8Array(evt.target.result);
+      const result = parseExcel(data);
+      areaPolygons = result.areas;
+      presetPolygons = result.presets || [];
+      borderPolylines = result.borders || [];
+
+      // Convert UTM to geographic
+      convertPolygonArrayToGeo(areaPolygons);
+      convertPolygonArrayToGeo(presetPolygons);
+      convertPolygonArrayToGeo(borderPolylines);
+
+      // Build status message
+      let statusMsg = `נטענו ${areaPolygons.length} אזורים`;
+      if (presetPolygons.length > 0) {
+        statusMsg += ` ו-${presetPolygons.length} פוליגונים מוגדרים מראש`;
+      }
+      if (borderPolylines.length > 0) {
+        statusMsg += ` ו-${borderPolylines.length} קווי גבול`;
+      }
+      statusMsg += ` מהקובץ "${file.name}"`;
+      setStatus('upload-status', statusMsg, 'success');
+
+      // Show/hide preset selector
+      updatePresetSelector();
+
+      const warnDiv = document.getElementById('upload-warnings');
+      if (result.warnings.length) {
+        warnDiv.innerHTML = result.warnings.map(w => `<div>⚠ ${esc(w)}</div>`).join('');
+      } else {
+        warnDiv.innerHTML = '';
+      }
+
+      // Render areas immediately (no flight polygon yet)
+      renderSVG(areaPolygons, [], []);
+    } catch (err) {
+      setStatus('upload-status', `שגיאה: ${err.message}`, 'error');
+      areaPolygons = [];
+      presetPolygons = [];
+      borderPolylines = [];
+      updatePresetSelector();
+    }
+  };
+  reader.readAsArrayBuffer(file);
+});
+
+function updatePresetSelector() {
+  const container = document.getElementById('polygon-selector-section');
+  const manualSection = document.getElementById('manual-section');
+
+  if (MULTI_POLYGON_MODE) {
+    // ===== MULTI MODE: checkboxes for presets + manual toggle =====
+    let html = '';
+
+    if (presetPolygons.length > 0) {
+      html += `<label style="display:block;font-weight:600;margin-bottom:6px;font-size:0.85rem;color:var(--text-secondary)">פוליגונים מוגדרים מראש (מהקובץ)</label>`;
+      html += `<div class="preset-list">`;
+      presetPolygons.forEach((p, i) => {
+        const ptCount = uniquePoints(p.points).length;
+        html += `<label class="checkbox-row">
+          <input type="checkbox" class="preset-cb" data-idx="${i}">
+          <span>${esc(p.name)}</span>
+          <span class="preset-info">${ptCount} נקודות</span>
+        </label>`;
+      });
+      html += `</div><hr class="preset-separator">`;
+    }
+
+    html += `<div class="manual-toggle"><label class="checkbox-row">
+      <input type="checkbox" id="manual-enabled" checked>
+      <span>פוליגון ידני</span>
+    </label></div>`;
+
+    container.innerHTML = html;
+    manualSection.classList.remove('disabled');
+
+    // Wire manual toggle
+    const cb = document.getElementById('manual-enabled');
+    if (cb) {
+      cb.addEventListener('change', function() {
+        manualSection.classList.toggle('disabled', !this.checked);
+      });
+    }
+  } else {
+    // ===== SINGLE MODE: dropdown for presets + manual option =====
+    let html = `<label style="display:block;font-weight:600;margin-bottom:6px;font-size:0.85rem;color:var(--text-secondary)">בחירת פוליגון</label>`;
+    html += `<select id="polygon-select" class="polygon-dropdown" onchange="onPolygonSelectChange()">`;
+    html += `<option value="manual">הזנה ידנית</option>`;
+    presetPolygons.forEach((p, i) => {
+      const ptCount = uniquePoints(p.points).length;
+      html += `<option value="preset-${i}">${esc(p.name)} (${ptCount} נקודות)</option>`;
+    });
+    html += `</select>`;
+
+    container.innerHTML = html;
+    manualSection.classList.remove('disabled');
+    manualSection.style.display = '';
+  }
+}
+
+function onPolygonSelectChange() {
+  const sel = document.getElementById('polygon-select');
+  const manualSection = document.getElementById('manual-section');
+  if (!sel) return;
+  if (sel.value === 'manual') {
+    manualSection.style.display = '';
+  } else {
+    manualSection.style.display = 'none';
+  }
+}
+
+// Initial UI build (before file upload)
+updatePresetSelector();
+
+function getSelectedPolygons() {
+  const polygons = [];
+
+  if (MULTI_POLYGON_MODE) {
+    // ===== MULTI MODE: collect all checked presets + manual =====
+    document.querySelectorAll('.preset-cb:checked').forEach(cb => {
+      const idx = parseInt(cb.getAttribute('data-idx'));
+      const preset = presetPolygons[idx];
+      if (preset) {
+        polygons.push({ name: preset.name, points: [...preset.points] });
+      }
+    });
+
+    const manualCb = document.getElementById('manual-enabled');
+    const manualEnabled = manualCb ? manualCb.checked : true;
+    if (manualEnabled) {
+      const pts = utmPointsToGeo(getFlightPoints());
+      if (pts.length >= 3) {
+        const name = document.getElementById('manual-name').value.trim() || 'פוליגון ידני';
+        polygons.push({ name, points: pts });
+      }
+    }
+  } else {
+    // ===== SINGLE MODE: one polygon from dropdown =====
+    const sel = document.getElementById('polygon-select');
+    if (sel && sel.value === 'manual') {
+      const pts = utmPointsToGeo(getFlightPoints());
+      if (pts.length >= 3) {
+        const name = document.getElementById('manual-name').value.trim() || 'פוליגון ידני';
+        polygons.push({ name, points: pts });
+      }
+    } else if (sel && sel.value.startsWith('preset-')) {
+      const idx = parseInt(sel.value.replace('preset-', ''));
+      const preset = presetPolygons[idx];
+      if (preset) {
+        polygons.push({ name: preset.name, points: [...preset.points] });
+      }
+    } else {
+      // No presets loaded, default to manual
+      const pts = utmPointsToGeo(getFlightPoints());
+      if (pts.length >= 3) {
+        const name = document.getElementById('manual-name').value.trim() || 'פוליגון ידני';
+        polygons.push({ name, points: pts });
+      }
+    }
+  }
+
+  return polygons;
+}
+
+function calculate() {
+  if (areaPolygons.length === 0) {
+    setStatus('upload-status', 'לא נטען קובץ — יש להעלות קובץ תחילה', 'error');
+    return;
+  }
+
+  const selectedPolygons = getSelectedPolygons();
+
+  if (selectedPolygons.length === 0) {
+    setStatus('flight-status', 'יש לבחור לפחות פוליגון אחד לחישוב', 'error');
+    return;
+  }
+
+  // Validate and auto-close each polygon
+  for (const poly of selectedPolygons) {
+    const unique = uniquePoints(poly.points);
+    if (unique.length < 3) {
+      setStatus('flight-status', `"${poly.name}": חייב להכיל לפחות 3 נקודות ייחודיות`, 'error');
+      return;
+    }
+    // Auto-close: if last point ≠ first point, append first point
+    const first = poly.points[0], last = poly.points[poly.points.length - 1];
+    if (first.n !== last.n || first.e !== last.e) {
+      poly.points.push({ ...first });
+    }
+  }
+
+  setStatus('flight-status', `${selectedPolygons.length} פוליגון(ים) נבחרו לחישוב`, 'success');
+
+  // Compute results for all selected polygons combined
+  try {
+    // Merge all results — a union of all matched areas across all flight polygons
+    const allMatchedAreas = new Map(); // areaIndex → { areaName, areaIndex, relation, fromPolygon }
+    let allFlightPoints = [];
+
+    for (const poly of selectedPolygons) {
+      const results = computeRelations(areaPolygons, poly.points);
+      allFlightPoints.push(...poly.points);
+
+      for (const r of results) {
+        if (r.relation === 'disjoint') continue;
+        const existing = allMatchedAreas.get(r.areaIndex);
+        if (!existing) {
+          allMatchedAreas.set(r.areaIndex, { ...r, fromPolygons: [poly.name] });
+        } else {
+          existing.fromPolygons.push(poly.name);
+          // Upgrade relation: contains > intersects > within > touches
+          const order = { contains: 0, intersects: 1, within: 2, touches: 3 };
+          if (order[r.relation] < order[existing.relation]) {
+            existing.relation = r.relation;
+          }
+        }
+      }
+    }
+
+    matchResults = Array.from(allMatchedAreas.values());
+    const order = { contains: 0, intersects: 1, within: 2, touches: 3, disjoint: 4 };
+    matchResults.sort((a, b) => order[a.relation] - order[b.relation]);
+
+    flightPoints = allFlightPoints;
+    renderResults(matchResults);
+    renderSVG(areaPolygons, allFlightPoints, matchResults);
+  } catch (err) {
+    setStatus('flight-status', `שגיאת גיאומטריה: ${err.message}`, 'error');
+  }
+}
+
+function clearDraw() {
+  flightPoints = [];
+  matchResults = [];
+  // Reset selections based on mode
+  if (MULTI_POLYGON_MODE) {
+    document.querySelectorAll('.preset-cb').forEach(cb => cb.checked = false);
+  } else {
+    const sel = document.getElementById('polygon-select');
+    if (sel) sel.selectedIndex = 0;
+    onPolygonSelectChange();
+  }
+  document.getElementById('results-container').innerHTML =
+    '<div class="no-results">יש להעלות קובץ אזורים ולהזין פוליגון טיסה כדי לראות תוצאות</div>';
+  renderSVG(areaPolygons, [], []);
+  setStatus('flight-status', 'יש לבחור לפחות פוליגון אחד', 'info');
+}
+
+function setStatus(id, msg, type) {
+  const el = document.getElementById(id);
+  el.textContent = msg;
+  el.className = 'status ' + (type || 'info');
+}
+</script>
+
+</body>
+</html>
